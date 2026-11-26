@@ -1,0 +1,110 @@
+[build-system]
+# Hatchling 1.27+ is required for PEP 639 SPDX license metadata.
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openvideolab"
+dynamic = ["version"]
+description = "Open-source orchestration layer for running AI video generation models on free and affordable cloud GPUs."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+# Rationale for the range is documented in docs/DEVELOPMENT.md ("Python version policy").
+requires-python = ">=3.11"
+# Authors/maintainers are intentionally omitted until the project owner confirms
+# how they want to be credited (see docs/reports/PHASE_00_FOUNDATION_REPORT.md).
+keywords = ["video-generation", "comfyui", "kaggle", "gpu", "diffusion", "wan"]
+classifiers = [
+  "Development Status :: 1 - Planning",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# The core package has no mandatory runtime dependencies in Phase 00.
+# Heavy AI dependencies (PyTorch, CUDA libraries, ComfyUI, model weights) must
+# never become mandatory core dependencies; they are provisioned at runtime by
+# the future Dependency Manager or declared as optional extras.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/nolagntn-ship-it/OpenVideoLab"
+Repository = "https://github.com/nolagntn-ship-it/OpenVideoLab"
+Issues = "https://github.com/nolagntn-ship-it/OpenVideoLab/issues"
+Changelog = "https://github.com/nolagntn-ship-it/OpenVideoLab/blob/main/CHANGELOG.md"
+
+# --- Build ------------------------------------------------------------------
+
+[tool.hatch.version]
+path = "src/openvideolab/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openvideolab"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "src/openvideolab",
+  "tests",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md",
+  "pyproject.toml",
+]
+
+# --- Pytest -----------------------------------------------------------------
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+markers = [
+  "gpu: requires a CUDA-capable GPU (skipped by default in CI)",
+  "network: requires network access",
+  "slow: long-running test",
+]
+
+# --- Ruff (lint + format) ---------------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = [
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings
+  "F",    # pyflakes
+  "I",    # isort
+  "B",    # flake8-bugbear
+  "UP",   # pyupgrade
+  "SIM",  # flake8-simplify
+  "C4",   # flake8-comprehensions
+  "PTH",  # prefer pathlib
+  "RUF",  # ruff-specific rules
+  "S",    # flake8-bandit (security)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is the idiomatic pytest check
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true

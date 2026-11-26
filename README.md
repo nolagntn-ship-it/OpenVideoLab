@@ -1,0 +1,147 @@
+# OpenVideoLab
+
+**Generate AI videos. Own your workflow.**
+
+> **Status: Phase 00 — Project Foundation.**
+> OpenVideoLab does not generate videos yet. This repository currently contains
+> the project structure, documentation, architecture design and development
+> conventions. Everything described under *Planned capabilities* is planned,
+> not implemented.
+
+---
+
+## Overview
+
+OpenVideoLab is an open-source infrastructure project that aims to make modern
+open-weight AI video generation models usable on free and affordable cloud
+GPUs, starting with Kaggle notebooks.
+
+It is **not** a new foundation model and **not** a fork of ComfyUI. OpenVideoLab
+is an orchestration layer: it is intended to install, configure, optimize and
+drive existing open tools — with [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
+as the execution engine — in a reproducible, hardware-aware way.
+
+The first target model is **Wan 2.2 5B**, and the first target hardware is the
+NVIDIA T4-class GPU (16 GB VRAM) available on Kaggle.
+
+## Problem statement
+
+Open video generation models are increasingly capable, but running them is hard
+for anyone without a high-end local GPU:
+
+- Setup is fragile: drivers, PyTorch/CUDA versions, ComfyUI, custom nodes and
+  model files must line up exactly.
+- Free and low-cost GPUs (for example T4-class cards) have limited VRAM, short
+  sessions and ephemeral storage, so default configurations often fail.
+- Each notebook or tutorial reinvents installation and tuning, with little
+  reproducibility and little clarity about licensing.
+- Benchmarks are often anecdotal, making it difficult to know what actually
+  works on a given machine.
+
+## Mission
+
+Provide a modular, transparent and reproducible layer that lets anyone run open
+video generation workflows on accessible hardware — while respecting upstream
+projects, model licenses and cloud provider terms of service.
+
+## Core architectural principles
+
+1. **Orchestrate, don't fork.** ComfyUI and model code remain independently
+   maintained upstream dependencies.
+2. **Provider-agnostic core.** The core package never depends on Kaggle-specific
+   APIs; providers (Kaggle, Colab, RunPod, local) are adapters.
+3. **Hardware-aware by detection, not assumption.** Capabilities such as BF16,
+   FP8, quantization support or multi-GPU execution are probed, never assumed.
+4. **Lightweight core.** Heavy dependencies (PyTorch, CUDA, ComfyUI, weights)
+   are provisioned at runtime and are never mandatory package dependencies.
+5. **Reproducible.** Versions of ComfyUI, custom nodes, models and workflows are
+   pinned and recorded.
+6. **Evidence-based.** Performance claims come only from documented, repeatable
+   benchmarks.
+7. **License- and policy-aware.** Third-party licenses are tracked; platform
+   quotas and policies are respected, never circumvented.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
+
+## Planned capabilities
+
+None of the following is implemented yet.
+
+- Runtime and hardware detection (GPU model, VRAM, compute capability, RAM,
+  disk, supported precisions).
+- Provider abstraction, starting with Kaggle.
+- Pinned, reproducible installation of ComfyUI and required custom nodes.
+- A model registry with checksums and license metadata.
+- Model download, caching and placement management.
+- Versioned ComfyUI workflow templates, starting with Wan 2.2 5B.
+- Headless workflow execution through the ComfyUI API.
+- Memory optimization profiles (precision, offloading, quantization, tiling)
+  chosen from detected hardware.
+- Output storage and basic video post-processing.
+- A benchmark engine producing reproducible, reportable measurements.
+
+## Target execution platforms
+
+| Platform          | Status                       |
+| ----------------- | ---------------------------- |
+| Kaggle (T4-class) | Initial target — not yet supported |
+| Google Colab      | Future                       |
+| RunPod            | Future                       |
+| Local NVIDIA GPU  | Future                       |
+
+## Initial roadmap
+
+| Phase | Focus                                              | Status      |
+| ----- | -------------------------------------------------- | ----------- |
+| 00    | Project foundation                                 | In progress |
+| 01    | Runtime and hardware detection                     | Planned     |
+| 02    | Dependency management and ComfyUI provisioning     | Planned     |
+| 03    | Model registry and model management                | Planned     |
+| 04    | Workflow execution — first Wan 2.2 5B run on Kaggle | Planned     |
+| 05    | Memory optimization and benchmark engine           | Planned     |
+| 06    | Storage, persistence and video processing          | Planned     |
+| 07    | Additional providers                               | Planned     |
+
+Details: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Current development status
+
+- Repository structure, documentation and development tooling are being
+  established (Phase 00).
+- There is **no end-user installation procedure yet**. Do not expect
+  `pip install openvideolab` to provide any functionality.
+- Contributors can set up a development environment as described in
+  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Contributing
+
+Contributions are welcome once the foundation is in place. Please read:
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — workflow and conventions
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community standards
+- [SECURITY.md](SECURITY.md) — how to report vulnerabilities
+
+## License
+
+OpenVideoLab's original source code is licensed under the
+[Apache License 2.0](LICENSE).
+
+## Disclaimers
+
+- **Experimental software.** OpenVideoLab is in early development. Interfaces,
+  behavior and documentation will change without notice. Nothing here is
+  production-ready.
+- **Third-party licenses.** ComfyUI, custom nodes, model weights (including
+  Wan 2.2) and other dependencies are distributed under their own licenses,
+  which may differ from Apache 2.0 and may restrict use. OpenVideoLab does not
+  redistribute model weights. You are responsible for reviewing and complying
+  with the license of every model and component you use.
+- **Generated content.** You are responsible for how you use generated media
+  and for complying with applicable laws and model usage policies.
+- **Cloud providers.** OpenVideoLab is not affiliated with Kaggle, Google,
+  RunPod, NVIDIA, the ComfyUI project or any model publisher. Use of any cloud
+  platform must comply with its terms of service; OpenVideoLab does not and
+  will not provide mechanisms to bypass quotas, session limits, network
+  restrictions or platform policies.
+- **No performance guarantees.** No performance figures are published until
+  they are backed by reproducible benchmarks.

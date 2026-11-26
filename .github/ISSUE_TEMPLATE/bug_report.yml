@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a reproducible problem.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste tokens, API keys or credentials.**
+        Security vulnerabilities must be reported privately — see SECURITY.md.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened, and what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Execution platform
+      options:
+        - Kaggle
+        - Google Colab
+        - RunPod
+        - Local GPU
+        - Other / not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OpenVideoLab commit/version, Python version, GPU model and count, VRAM, OS.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output with secrets removed.
+      render: text

@@ -1,0 +1,79 @@
+# OpenVideoLab — Roadmap
+
+This roadmap is a plan, not a commitment. Each phase ends with a technical
+report in `docs/reports/` and must meet its acceptance criteria before the next
+phase begins. Scope may be adjusted based on measured results.
+
+| Phase | Name | Status |
+| --- | --- | --- |
+| 00 | Project foundation | In progress |
+| 01 | Runtime and hardware detection | Planned |
+| 02 | Dependency management and ComfyUI provisioning | Planned |
+| 03 | Model registry and model management | Planned |
+| 04 | Workflow execution — first Wan 2.2 5B run | Planned |
+| 05 | Memory optimization and benchmark engine | Planned |
+| 06 | Storage, persistence and video processing | Planned |
+| 07 | Additional providers | Planned |
+
+## Phase 00 — Project foundation
+
+Repository structure, license, governance documents, architecture, roadmap,
+development tooling (pyproject, Ruff, pytest, CI), `CLAUDE.md`.
+No video generation.
+
+## Phase 01 — Runtime and hardware detection
+
+- `HardwareProfile` data model and probes (GPU count/model/VRAM per device,
+  compute capability, driver, CPU RAM, disk, precision support).
+- `Provider` interface; Kaggle and Local detection adapters.
+- Verification on a real Kaggle GPU session of the Kaggle assumptions listed in
+  `ARCHITECTURE.md` §4.3, recorded in the phase report.
+- Exit: a capability report runs on CPU-only machines, local GPU (if available)
+  and Kaggle T4, with tests using recorded fixtures.
+
+## Phase 02 — Dependency management and ComfyUI provisioning
+
+- Pinned, headless ComfyUI installation at runtime; lock record output.
+- Decision on reusing vs. installing PyTorch on Kaggle, based on measurement.
+- ComfyUI process lifecycle and health check (localhost only, no tunnels).
+- License review of ComfyUI and each allowed custom node.
+
+## Phase 03 — Model registry and model management
+
+- Registry schema and the model license registry.
+- Wan 2.2 5B entry: exact files, checksums, sizes and license confirmed from
+  upstream sources.
+- Download with resume, checksum verification, disk-space checks, placement via
+  ComfyUI model path configuration; tokens retrieved via provider secrets.
+
+## Phase 04 — Workflow execution: first Wan 2.2 5B run
+
+- Versioned Wan 2.2 5B workflow template and parameter binding.
+- ComfyUI execution adapter: submit, monitor, collect outputs.
+- Thin Kaggle notebook as entry point.
+- Exit: a documented, reproducible generation on Kaggle T4 (or a documented
+  finding that it is not feasible with the tested settings).
+
+## Phase 05 — Memory optimization and benchmark engine
+
+- Benchmark engine with raw result records.
+- Optimization profiles (precision, offloading, quantization, tiling) validated
+  by measurement on T4-class hardware.
+- First published benchmark results, with full reproduction details.
+
+## Phase 06 — Storage, persistence and video processing
+
+- Provider-aware output persistence and metadata sidecars.
+- Handling of session time limits (resumable jobs).
+- Video encoding and basic post-processing.
+
+## Phase 07 — Additional providers
+
+- Colab, local NVIDIA GPU and RunPod adapters, each verified against the
+  provider's documentation and terms of service.
+
+## Later candidates (unscheduled)
+
+- Additional models (subject to license review and hardware feasibility).
+- A command-line interface.
+- Verified multi-GPU strategies for specific models.

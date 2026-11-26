@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose a new capability or improvement.
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem does this solve, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Architecture component
+      description: See docs/ARCHITECTURE.md.
+      options:
+        - Runtime Manager
+        - Hardware Detection
+        - Provider Abstraction
+        - Dependency Manager
+        - Model Registry / Model Manager
+        - Workflow Manager
+        - ComfyUI Execution Adapter
+        - Memory Optimization
+        - Storage Manager
+        - Video Processing
+        - Benchmark Engine
+        - Documentation / tooling
+        - Other
+  - type: textarea
+    id: licensing
+    attributes:
+      label: Licensing and provider considerations
+      description: Does this involve new third-party models, nodes or dependencies, or provider-specific behavior? List their licenses/terms if known.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

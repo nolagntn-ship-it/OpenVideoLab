@@ -1,0 +1,145 @@
+# =============================================================================
+# OpenVideoLab .gitignore
+# Goal: never commit secrets, model weights, generated media, datasets,
+# downloaded third-party dependencies or transient runtime state.
+# =============================================================================
+
+# Directory patterns that could collide with future source subpackages
+# (e.g. src/openvideolab/runtime, src/openvideolab/models) are anchored
+# to the repository root with a leading "/".
+
+# --- Python bytecode and caches ---------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- Packaging / build artifacts --------------------------------------------
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+pip-wheel-metadata/
+
+# --- Virtual environments ---------------------------------------------------
+.venv/
+venv/
+/env/
+/ENV/
+.conda/
+.python-version
+
+# --- Environment variables, credentials and tokens --------------------------
+.env
+.env.*
+!.env.example
+*.env
+kaggle.json
+.kaggle/
+.huggingface/
+hf_token*
+*token*.txt
+credentials*.json
+service-account*.json
+secrets.json
+secrets.yaml
+secrets.yml
+secrets.toml
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+# Local, untracked configuration overrides (example configs stay tracked)
+configs/*.local.*
+configs/local/
+
+# --- Model weights and binary model formats ---------------------------------
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.gguf
+*.onnx
+*.engine
+*.trt
+*.h5
+*.msgpack
+/models/
+/weights/
+
+# --- Checkpoints ------------------------------------------------------------
+/checkpoints/
+*.checkpoint
+
+# --- Generated media and outputs --------------------------------------------
+/outputs/
+/output/
+/renders/
+*.mp4
+*.webm
+*.mov
+*.avi
+*.mkv
+*.m4v
+
+# --- Datasets ---------------------------------------------------------------
+/data/
+/datasets/
+*.parquet
+*.tfrecord
+
+# --- Downloaded third-party dependencies ------------------------------------
+# ComfyUI and custom nodes are upstream projects installed at runtime,
+# never vendored into this repository.
+/ComfyUI/
+/comfyui/
+/custom_nodes/
+/vendor/
+/third_party/
+.cache/
+/hf_cache/
+
+# --- Temporary runtime files ------------------------------------------------
+/tmp/
+/temp/
+/runtime/
+*.tmp
+*.log
+/logs/
+*.pid
+benchmarks/results/
+
+# --- Jupyter ----------------------------------------------------------------
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# --- IDE and OS files -------------------------------------------------------
+.idea/
+.vscode/
+*.code-workspace
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Local AI-assistant state (CLAUDE.md itself is tracked) -----------------
+.claude/settings.local.json

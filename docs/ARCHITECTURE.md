@@ -1,0 +1,302 @@
+# OpenVideoLab — Architecture
+
+> **Status: PROPOSED.** Nothing in this document is implemented except the empty
+> `openvideolab` package created in Phase 00. Interfaces below are design
+> sketches to guide future phases; they will be refined when implemented and
+> may change. Each section states its implementation status explicitly.
+
+## 1. Goals and non-goals
+
+**Goals**
+
+- Run open video generation workflows reproducibly on constrained, ephemeral
+  cloud GPUs, starting with Kaggle T4-class hardware.
+- Keep the core provider-agnostic and free of heavy dependencies.
+- Choose runtime settings from *detected* hardware capabilities.
+- Treat ComfyUI as an independently maintained upstream engine.
+
+**Non-goals**
+
+- Training models, forking ComfyUI, redistributing weights, operating a hosted
+  service, or circumventing provider limits and policies.
+
+## 2. Layered overview
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│ Entry points (thin):  provider notebooks · future CLI · Python API │
+└───────────────────────────────┬────────────────────────────────────┘
+                                │
+┌───────────────────────────────▼────────────────────────────────────┐
+│ Runtime Manager  — orchestrates a session end to end               │
+└──┬──────────┬──────────┬───────────┬───────────┬──────────┬────────┘
+   │          │          │           │           │          │
+┌──▼───────┐┌─▼────────┐┌▼─────────┐┌▼─────────┐┌▼────────┐┌▼─────────┐
+│ Hardware ││Dependency││  Model   ││ Workflow ││ Memory  ││Benchmark │
+│Detection ││ Manager  ││ Manager  ││ Manager  ││Optimizer││  Engine  │
+└──────────┘└──────────┘└──┬───────┘└──┬───────┘└─────────┘└──────────┘
+                           │           │
+                     ┌─────▼────┐ ┌────▼───────────────┐
+                     │  Model   │ │ ComfyUI Execution  │
+                     │ Registry │ │ Adapter            │──► ComfyUI (upstream,
+                     └──────────┘ └────────────────────┘    separate process)
+┌────────────────────────────────────────────────────────────────────┐
+│ Storage Manager · Video Processing                                 │
+└────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────┐
+│ Provider Abstraction  (Kaggle | Colab | RunPod | Local)            │
+│ — the ONLY layer allowed to contain provider-specific knowledge    │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+**Dependency rule:** core components depend on abstract interfaces
+(`Provider`, `ExecutionBackend`, …), never on concrete providers. Provider
+adapters depend on the core, not the reverse. Heavy libraries (PyTorch, ComfyUI)
+are imported lazily inside the components that need them, so `import
+openvideolab` stays lightweight (enforced by a Phase 00 test).
+
+## 3. Proposed package layout
+
+```
+src/openvideolab/
+├── runtime/        # Runtime Manager, session lifecycle
+├── hardware/       # Hardware Detection, capability model
+├── providers/      # Provider interface + kaggle/, colab/, runpod/, local/
+├── dependencies/   # Dependency Manager (pinned installs, lock records)
+├── models/         # Model Registry + Model Manager
+├── workflows/      # Workflow Manager (templates, parameter binding)
+├── execution/      # ExecutionBackend interface + ComfyUI adapter
+├── optimization/   # Memory optimization profiles
+├── storage/        # Storage Manager
+├── video/          # Video Processing
+└── benchmarks/     # Benchmark Engine
+```
+
+Only `__init__.py` exists today. Subpackages are created in the phase that
+implements them, not before (no placeholder modules with fake code).
+
+## 4. Components
+
+### 4.1 Runtime Manager — *proposed (Phase 01+)*
+
+Coordinates a session: detect provider → probe hardware → select profile →
+provision dependencies → resolve models → run workflow → persist outputs →
+record benchmark data. Owns session state and a structured, secret-free
+session log. Must handle provider session time limits by checkpointing progress
+(e.g. completed jobs, downloaded models) through the Storage Manager.
+
+### 4.2 Hardware Detection — *proposed (Phase 01)*
+
+Produces an immutable `HardwareProfile` from actual probes. Nothing is assumed
+from the provider's name.
+
+| Field | Source (candidate, to be verified) |
+| --- | --- |
+| GPU count, names, driver version | `nvidia-smi --query-gpu=...` (no PyTorch needed) |
+| Per-GPU total/free VRAM | `nvidia-smi`; later `torch.cuda.mem_get_info` |
+| Compute capability | `nvidia-smi --query-gpu=compute_cap` or `torch.cuda.get_device_capability` |
+| CUDA runtime / PyTorch version | Installed PyTorch, if present |
+| Supported precisions (FP32/FP16/BF16/FP8) | Derived from compute capability **and** confirmed by a functional probe |
+| CPU cores, system RAM | `os.cpu_count`, `/proc/meminfo` / `psutil` (optional) |
+| Disk free per relevant path | `shutil.disk_usage` |
+
+Rules:
+
+- Each GPU is reported separately. **Multiple GPUs are never summed into one
+  memory pool.** A model either fits on one device, or a model-specific,
+  verified multi-GPU strategy is required.
+- BF16, FP8 and quantization formats are reported as supported only after a
+  capability check. Example: T4 (Turing, compute capability 7.5) has FP16
+  tensor cores but no native BF16 or FP8 tensor-core support; the profile must
+  reflect this from probes, not from a hard-coded "T4" entry.
+- Detection degrades gracefully: missing tools yield "unknown", not crashes.
+
+### 4.3 Provider Abstraction — *proposed (Phase 01 interface, Kaggle first)*
+
+Encapsulates everything platform-specific: detection, filesystem layout,
+persistent vs. ephemeral paths, secret retrieval, session limits.
+
+```python
+# PROPOSED INTERFACE — NOT IMPLEMENTED
+class Provider(Protocol):
+    name: str
+
+    # Detect whether this provider is the current environment.
+    def is_active(self) -> bool: ...
+
+    # Work dir, persistent output dir, cache dir, read-only inputs.
+    def paths(self) -> ProviderPaths: ...
+
+    # Read a secret via the provider's official secret mechanism.
+    def get_secret(self, key: str) -> str | None: ...
+
+    # Known/declared session limits; "unknown" is allowed.
+    def session_limits(self) -> SessionLimits: ...
+```
+
+Kaggle-specific assumptions to **verify in Phase 01** (not relied upon until
+verified): detection via Kaggle environment variables; `/kaggle/working` as the
+persisted output directory; `/kaggle/input` as read-only attached data;
+Kaggle Secrets for tokens; GPU options and session duration limits as
+documented by Kaggle at that time.
+
+The Kaggle adapter is the only place such knowledge may live. The core never
+imports Kaggle packages.
+
+### 4.4 Dependency Manager — *proposed (Phase 02)*
+
+Installs runtime dependencies into the session environment in a pinned,
+recorded way:
+
+- ComfyUI at a pinned release/commit, cloned at runtime (never vendored).
+- An allow-list of reviewed custom nodes, each pinned to a commit with its
+  license recorded.
+- Python packages required by ComfyUI/nodes, respecting the PyTorch/CUDA build
+  already present on the provider where compatible (to avoid multi-GB
+  reinstalls), and verifying compatibility explicitly.
+- Writes a lock record (versions, commits, hashes) for reproducibility.
+
+### 4.5 Model Registry — *proposed (Phase 03)*
+
+Declarative, versioned manifest of known models and files:
+
+```yaml
+# PROPOSED SCHEMA — NOT IMPLEMENTED
+id: wan2.2-ti2v-5b
+family: wan2.2
+files:
+  - role: diffusion_model
+    source: huggingface:<repo>/<path>   # exact repo/file to be confirmed
+    sha256: <to be recorded>
+    size_bytes: <to be recorded>
+    format: safetensors
+license:
+  spdx: <to be confirmed from upstream>
+  url: <upstream license URL>
+  redistribution: false                 # OpenVideoLab never redistributes weights
+requirements:
+  min_vram_gb_per_device: <measured, not guessed>
+```
+
+The registry includes the **model license registry**: every model, custom node
+and third-party component must have its license identified and linked before
+it can be used by default. Unknown or restrictive licenses are flagged to the
+user.
+
+### 4.6 Model Manager — *proposed (Phase 03)*
+
+Resolves registry entries to local files: checks disk space first, downloads
+with resume support from the declared source using user-provided credentials
+where needed, verifies checksums, places files where ComfyUI expects them
+(e.g. via ComfyUI's `extra_model_paths` configuration rather than modifying
+ComfyUI), and caches across runs where the provider allows.
+
+### 4.7 Workflow Manager — *proposed (Phase 04)*
+
+Stores versioned ComfyUI workflows (API format) in `workflows/` with metadata:
+required models, required nodes, tunable parameters and their valid ranges.
+Binds user parameters (prompt, seed, resolution, frames, steps) and applies
+optimization profile overrides, producing a concrete workflow graph.
+
+### 4.8 ComfyUI Execution Adapter — *proposed (Phase 04)*
+
+```python
+# PROPOSED INTERFACE — NOT IMPLEMENTED
+class ExecutionBackend(Protocol):
+    def start(self, config: BackendConfig) -> None: ...
+    def health(self) -> BackendHealth: ...
+    def submit(self, graph: WorkflowGraph) -> JobId: ...
+    def wait(self, job: JobId, timeout_s: float) -> JobResult: ...
+    def stop(self) -> None: ...
+```
+
+The ComfyUI implementation launches ComfyUI headless as a separate process
+bound to `127.0.0.1`, submits workflows through its HTTP API, tracks progress
+and collects outputs. **No external network tunnel is required or created.**
+Isolating ComfyUI behind this interface keeps the rest of the system
+independent of ComfyUI internals and allows other backends later.
+
+### 4.9 Memory Optimization — *proposed (Phase 05)*
+
+Selects an optimization profile from the `HardwareProfile` and the model's
+measured requirements. Candidate levers (each must be validated per model and
+hardware): FP16 vs. FP32 precision, weight quantization formats supported by
+the installed stack, VAE tiling, model/CPU offloading, attention
+implementation choice, resolution/frame-count limits. Offloading increases
+system RAM pressure and runtime; profiles must account for available CPU RAM,
+not only VRAM. Profiles are data (config files), not hard-coded branches.
+
+### 4.10 Storage Manager — *proposed (Phase 06)*
+
+Distinguishes ephemeral scratch space, cache (models, wheels) and persisted
+outputs per provider. Checks disk before large operations, writes outputs with
+metadata sidecars (workflow, parameters, seed, versions), and supports
+resumable sessions given provider time limits.
+
+### 4.11 Video Processing — *proposed (Phase 06)*
+
+Light post-processing of generated frames/videos: encoding/container selection,
+frame-rate handling, concatenation and thumbnails, using FFmpeg where available
+(availability detected, not assumed).
+
+### 4.12 Benchmark Engine — *proposed (Phase 05)*
+
+Runs defined workloads and records: hardware profile, software lock record,
+workflow and parameters, wall-clock per stage (provisioning, model load,
+sampling, decode), peak VRAM per device, peak system RAM, success/failure and
+error class. Results are raw data first; summaries are derived. No benchmark
+number is published without the raw record that produced it.
+
+## 5. Hardware constraints (initial target)
+
+| Constraint | Design response |
+| --- | --- |
+| T4-class GPUs, 16 GB VRAM each | Profiles sized per device; offloading/quantization when needed |
+| Multi-GPU sessions | Never treated as pooled memory; multi-GPU only with model-specific verified strategies |
+| Precision support varies | Precision chosen from probes (e.g. no BF16/FP8 assumption on Turing) |
+| Limited CPU RAM | Offloading decisions consider system RAM |
+| Limited / ephemeral disk | Disk checks before downloads; caches and outputs placed per provider paths |
+| Session duration limits | Checkpointing of progress and outputs; resumable steps |
+| Output persistence | Only provider-persisted paths are treated as durable |
+
+Feasibility of Wan 2.2 5B on a single 16 GB T4, and its achievable resolution,
+length and speed, is **unknown** until measured.
+
+## 6. Configuration
+
+Layered configuration, later values overriding earlier ones: package defaults →
+hardware profile presets (`configs/`) → provider adapter → user config →
+explicit call arguments. Secrets are never part of configuration files; they
+are fetched at runtime via `Provider.get_secret` or environment variables.
+
+## 7. Licensing and compliance architecture
+
+- OpenVideoLab original code: Apache 2.0.
+- ComfyUI, custom nodes, model weights and Python dependencies keep their own
+  licenses. They are fetched at runtime by the user's session, not
+  redistributed in this repository.
+- Before any third-party component is distributed or bundled (e.g. in a
+  container image), its license compatibility must be reviewed and documented.
+  ComfyUI is understood to be GPL-3.0 licensed; this must be confirmed and its
+  implications reviewed before any distribution model that bundles it.
+- The Model Registry carries license metadata and surfaces it to users.
+- Provider terms of service are respected: no quota/session-limit evasion, no
+  required tunnels, no automated account or session cycling.
+
+## 8. Testing strategy
+
+- Pure-Python logic (registry parsing, profile selection, workflow binding)
+  is unit-tested on CPU in CI.
+- Hardware detection is tested with recorded probe fixtures.
+- GPU and provider integration tests are marked (`gpu`, `network`, `slow`) and
+  run manually on the target provider, with results captured in phase reports.
+
+## 9. Open design questions
+
+1. Exact ComfyUI version and Wan 2.2 5B workflow nodes to pin (Phase 02/04).
+2. Whether to reuse the provider's preinstalled PyTorch or install a pinned one.
+3. Caching strategy for multi-GB models across Kaggle sessions within policy
+   (e.g. user-owned Kaggle datasets/models as inputs), to be evaluated against
+   Kaggle terms.
+4. Minimum viable memory profile for Wan 2.2 5B on a single T4.
+5. Public Python API shape vs. CLI as primary user interface.
