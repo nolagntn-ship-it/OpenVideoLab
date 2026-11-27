@@ -89,3 +89,10 @@ def test_kaggle_storage_paths() -> None:
 def test_default_context_reads_process_environment() -> None:
     context = DetectionContext.from_environment()
     assert context.path_exists(Path.cwd())
+
+
+def test_runtime_roots_are_outside_published_output() -> None:
+    kaggle_root = KaggleProvider().runtime_root()
+    assert not kaggle_root.startswith("/kaggle/working")
+    assert kaggle_root.endswith("openvideolab")
+    assert LocalProvider().runtime_root().endswith("openvideolab")

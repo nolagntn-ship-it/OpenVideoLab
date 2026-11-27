@@ -22,7 +22,8 @@ def test_import_does_not_pull_heavy_dependencies() -> None:
     """
     code = (
         "import sys, openvideolab, openvideolab.hardware, openvideolab.providers, "
-        "openvideolab.diagnostics; "
+        "openvideolab.diagnostics, openvideolab.runtime, openvideolab.execution, "
+        "openvideolab.dependencies; "
         "heavy = {'torch', 'comfy', 'diffusers', 'transformers', 'kaggle', 'kaggle_secrets', "
         "'psutil', 'numpy'}; "
         "print(sorted(heavy.intersection(sys.modules)))"

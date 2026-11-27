@@ -80,6 +80,10 @@ class KaggleProvider(Provider):
             details=details,
         )
 
+    def runtime_root(self) -> str:
+        # Not /kaggle/working: that directory is saved as notebook output.
+        return str(Path(tempfile.gettempdir()) / "openvideolab")
+
     def storage_paths(self) -> dict[str, str]:
         return {
             "working": KAGGLE_WORKING,

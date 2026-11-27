@@ -4,7 +4,8 @@ A provider adapter is the only place where knowledge of a specific execution
 platform (Kaggle, Colab, RunPod, local machine) may live. The core receives
 the adapter's results as plain data (:class:`ProviderInfo`, storage paths).
 
-Phase 01 scope: detection and storage locations only. Secrets access and
+Implemented: detection, storage locations (Phase 01) and the runtime root
+where downloaded dependencies live (Phase 02). Secrets access and
 session-limit handling are deferred to the phases that need them.
 """
 
@@ -55,3 +56,11 @@ class Provider(ABC):
     @abstractmethod
     def storage_paths(self) -> dict[str, str]:
         """Label -> path of locations whose capacity matters on this provider."""
+
+    @abstractmethod
+    def runtime_root(self) -> str:
+        """Directory for runtime-downloaded code and environments (e.g. ComfyUI).
+
+        Must not be a location the provider publishes or persists as user
+        output, so that third-party code is never saved with results.
+        """

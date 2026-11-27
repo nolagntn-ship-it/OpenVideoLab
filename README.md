@@ -2,9 +2,9 @@
 
 **Generate AI videos. Own your workflow.**
 
-> **Status: Phase 01 — Hardware Intelligence complete (validated on Kaggle T4 x2).**
-> OpenVideoLab does not generate videos yet. It currently provides hardware and
-> environment diagnostics only. Everything described under *Planned
+> **Status: Phase 02 — Runtime Engineering (pending Kaggle validation).**
+> OpenVideoLab does not generate videos yet. It provides hardware diagnostics
+> and pinned ComfyUI provisioning with a local health check. Everything described under *Planned
 > capabilities* is planned, not implemented.
 
 ---
@@ -72,10 +72,18 @@ Implemented (Phase 01, validated by tests and on a real Kaggle T4 x2 session):
   [docs/HARDWARE_DETECTION.md](docs/HARDWARE_DETECTION.md).
 - Provider detection for Kaggle and local machines.
 
+Implemented (Phase 02, validated by tests; real Kaggle validation pending):
+
+- Pinned ComfyUI provisioning (v0.46.0, verified by commit SHA). The
+  provider's PyTorch is never reinstalled, packages are installed into an
+  isolated environment, and a lock record with licenses is written.
+- ComfyUI start, health check and stop on a loopback address only. See
+  [docs/RUNTIME.md](docs/RUNTIME.md).
+
 Not implemented yet:
 
 - Colab and RunPod provider adapters.
-- Pinned, reproducible installation of ComfyUI and required custom nodes.
+- Reviewed custom nodes (none allowed yet).
 - A model registry with checksums and license metadata.
 - Model download, caching and placement management.
 - Versioned ComfyUI workflow templates, starting with Wan 2.2 5B.
@@ -100,7 +108,7 @@ Not implemented yet:
 | ----- | -------------------------------------------------- | ----------- |
 | 00    | Project foundation                                 | Complete    |
 | 01    | Hardware intelligence (hardware/environment detection) | Complete    |
-| 02    | Dependency management and ComfyUI provisioning     | Planned     |
+| 02    | Runtime engineering (ComfyUI provisioning/control) | Pending Kaggle validation |
 | 03    | Model registry and model management                | Planned     |
 | 04    | Workflow execution — first Wan 2.2 5B run on Kaggle | Planned     |
 | 05    | Memory optimization and benchmark engine           | Planned     |
@@ -113,9 +121,11 @@ Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - Phases 00 (foundation) and 01 (hardware intelligence) are complete. Phase 01
   was validated on a real Kaggle GPU T4 x2 session.
-- The only user-facing feature is a diagnostics tool
-  (`python -m openvideolab.diagnostics`) and the Kaggle audit notebook
-  [notebooks/kaggle_hardware_audit.ipynb](notebooks/kaggle_hardware_audit.ipynb).
+- User-facing tools: `python -m openvideolab.diagnostics`,
+  `python -m openvideolab.runtime`, and the Kaggle notebooks
+  [kaggle_hardware_audit.ipynb](notebooks/kaggle_hardware_audit.ipynb) and
+  [kaggle_comfyui_runtime.ipynb](notebooks/kaggle_comfyui_runtime.ipynb).
+- Phase 02 (runtime engineering) awaits validation on a Kaggle GPU session.
 - The package is not published on PyPI. There is no video generation.
 - Contributors can set up a development environment as described in
   [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

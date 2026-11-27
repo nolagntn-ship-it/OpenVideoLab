@@ -1,8 +1,9 @@
 # OpenVideoLab — Architecture
 
-> **Status: mostly PROPOSED.** Implemented so far: Hardware Detection and the
-> Provider Abstraction (Kaggle and Local adapters), in Phase 01 (validated on
-> Kaggle T4 x2). Everything else
+> **Status: partly implemented.** Implemented: Hardware Detection and the
+> Provider Abstraction (Phase 01, validated on Kaggle T4 x2); the Dependency
+> Manager for ComfyUI and the ComfyUI adapter's start/health/stop (Phase 02,
+> Kaggle validation pending). Everything else
 > is a design sketch to guide future phases; it will be refined when
 > implemented and may change. Each section states its implementation status.
 
@@ -74,13 +75,16 @@ src/openvideolab/
 ```
 
 Implemented today: `hardware/`, `providers/` (`base.py`, `kaggle.py`,
-`local.py` as modules rather than subpackages, since each adapter is small) and
-the `diagnostics.py` entry point. Other subpackages are created in the phase
+`local.py` as modules rather than subpackages, since each adapter is small),
+`dependencies/` (`pins.py`, `requirements.py`, `environment.py`, `source.py`,
+`lock.py`), `execution/comfyui.py`, and the entry points `diagnostics.py` and
+`runtime.py`. The latter is a single module for now, providing provisioning
+and health-check orchestration, not the full Runtime Manager. Other subpackages are created in the phase
 that implements them, not before (no placeholder modules with fake code).
 
 ## 4. Components
 
-### 4.1 Runtime Manager — *proposed (Phase 02+)*
+### 4.1 Runtime Manager — *partially implemented (Phase 02: provision + health check in `runtime.py`)*
 
 Coordinates a session: detect provider → probe hardware → select profile →
 provision dependencies → resolve models → run workflow → persist outputs →
@@ -126,6 +130,10 @@ class Provider(ABC):
     def storage_paths(self) -> dict[str, str]: ...
 ```
 
+Phase 02 adds `runtime_root() -> str`: where runtime-downloaded code and
+environments live (Kaggle: `/tmp/openvideolab`, outside the saved notebook
+output; local: the per-user cache directory).
+
 `detect()` replaces the earlier `is_active()` sketch so that detection reports
 *which* signals matched and with what confidence. Adapters: `KaggleProvider`
 (requires an environment signal and a filesystem signal) and `LocalProvider`
@@ -154,18 +162,22 @@ duration limits and GPU quotas; other accelerators; batch sessions.
 The Kaggle adapter is the only place such knowledge may live. The core never
 imports Kaggle packages.
 
-### 4.4 Dependency Manager — *proposed (Phase 02)*
+### 4.4 Dependency Manager — *implemented for ComfyUI (Phase 02); Kaggle validation pending*
 
-Installs runtime dependencies into the session environment in a pinned,
-recorded way:
+Installs runtime dependencies in a pinned, recorded way. Details:
+[RUNTIME.md](RUNTIME.md).
 
-- ComfyUI at a pinned release/commit, cloned at runtime (never vendored).
-- An allow-list of reviewed custom nodes, each pinned to a commit with its
-  license recorded.
-- Python packages required by ComfyUI/nodes, respecting the PyTorch/CUDA build
-  already present on the provider where compatible (to avoid multi-GB
-  reinstalls), and verifying compatibility explicitly.
-- Writes a lock record (versions, commits, hashes) for reproducibility.
+- ComfyUI pinned to a release **and** commit SHA (`v0.46.0`), fetched at
+  runtime by SHA and verified (never vendored).
+- **PyTorch policy (decision):** the provider's preinstalled PyTorch, CUDA
+  wheels and companions are reused and *protected*. They are never installed,
+  upgraded or removed; this is enforced with a constraints file, a dry-run
+  plan check and a before/after comparison.
+- Default isolation: a `--system-site-packages` venv, so new packages do not
+  modify the provider's base environment.
+- Lock record with versions, commit, requirements hash and per-package
+  licenses.
+- Custom-node allow-list: designed, empty in Phase 02 (custom nodes disabled).
 
 ### 4.5 Model Registry — *proposed (Phase 03)*
 
@@ -209,10 +221,16 @@ required models, required nodes, tunable parameters and their valid ranges.
 Binds user parameters (prompt, seed, resolution, frames, steps) and applies
 optimization profile overrides, producing a concrete workflow graph.
 
-### 4.8 ComfyUI Execution Adapter — *proposed (Phase 04)*
+### 4.8 ComfyUI Execution Adapter — *start/health/stop implemented (Phase 02); submission planned (Phase 04)*
+
+Implemented: `execution.comfyui.ComfyUIServer` (process start on a loopback
+address only, readiness through `GET /system_stats`, stop) and
+`ComfyUIClient` (standard-library HTTP). The abstract `ExecutionBackend`
+protocol below is not introduced yet. It will be extracted when Phase 04 adds
+submission, to avoid a speculative abstraction with one implementation.
 
 ```python
-# PROPOSED INTERFACE — NOT IMPLEMENTED
+# PROPOSED INTERFACE — NOT IMPLEMENTED AS A PROTOCOL
 class ExecutionBackend(Protocol):
     def start(self, config: BackendConfig) -> None: ...
     def health(self) -> BackendHealth: ...
@@ -304,8 +322,9 @@ are fetched at runtime via `Provider.get_secret` or environment variables.
 
 ## 9. Open design questions
 
-1. Exact ComfyUI version and Wan 2.2 5B workflow nodes to pin (Phase 02/04).
-2. Whether to reuse the provider's preinstalled PyTorch or install a pinned one.
+1. Wan 2.2 5B workflow nodes (Phase 04). ComfyUI is pinned to v0.46.0 (Phase 02).
+2. ~~Reuse the provider's PyTorch or install a pinned one?~~ Decided in Phase 02:
+   reuse and protect.
 3. Caching strategy for multi-GB models across Kaggle sessions within policy
    (e.g. user-owned Kaggle datasets/models as inputs), to be evaluated against
    Kaggle terms.

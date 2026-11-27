@@ -8,7 +8,7 @@ phase begins. Scope may be adjusted based on measured results.
 | --- | --- | --- |
 | 00 | Project foundation | Complete |
 | 01 | Hardware intelligence (hardware and environment detection) | Complete (validated on Kaggle T4 x2) |
-| 02 | Dependency management and ComfyUI provisioning | Planned |
+| 02 | Runtime engineering (ComfyUI provisioning and control) | Implemented — pending Kaggle validation |
 | 03 | Model registry and model management | Planned |
 | 04 | Workflow execution — first Wan 2.2 5B run | Planned |
 | 05 | Memory optimization and benchmark engine | Planned |
@@ -35,12 +35,17 @@ No video generation.
   T4 x2 profile was obtained on 2026-11-27 and reviewed (see the Phase 01
   report).
 
-## Phase 02 — Dependency management and ComfyUI provisioning
+## Phase 02 — Runtime engineering (ComfyUI provisioning and control)
 
 - Pinned, headless ComfyUI installation at runtime; lock record output.
 - Decision on reusing vs. installing PyTorch on Kaggle, based on measurement.
+  **Decided:** reuse and protect the preinstalled PyTorch (Phase 01 observed
+  2.11.0+cu130 on Kaggle).
 - ComfyUI process lifecycle and health check (localhost only, no tunnels).
-- License review of ComfyUI and each allowed custom node.
+- License review of ComfyUI and each allowed custom node
+  (`docs/THIRD_PARTY_LICENSES.md`; no custom nodes are allowed yet).
+- **Status:** implemented and tested without GPU; real Kaggle run pending
+  (`notebooks/kaggle_comfyui_runtime.ipynb`).
 
 ## Phase 03 — Model registry and model management
 

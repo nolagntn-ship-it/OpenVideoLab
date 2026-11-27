@@ -37,7 +37,14 @@ pytest -m gpu           # real-GPU checks; skipped without PyTorch + CUDA
 
 python -m openvideolab.diagnostics             # hardware/environment summary
 python -m openvideolab.diagnostics --output profile.json
+python -m openvideolab.runtime --root <dir> provision --dry-run   # needs git + network
 ```
+
+`runtime provision` refuses to run without a preinstalled PyTorch. This is
+intentional: OpenVideoLab never installs PyTorch. Locally it therefore stops
+after fetching ComfyUI. The ComfyUI lifecycle tests use a fake ComfyUI script
+(`tests/fixtures/fake_comfyui/main.py`) that serves `/system_stats` on
+loopback.
 
 Tests use synthetic fixtures (`tests/fixtures/`), a fake command runner and a
 fake PyTorch module, so the full non-GPU suite runs without any GPU, PyTorch or
