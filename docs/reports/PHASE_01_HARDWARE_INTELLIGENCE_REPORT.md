@@ -6,15 +6,15 @@
 | Date | 2026-11-27 |
 | Base commit | `984267e` (`main`, equal to `origin/main`) |
 | Package version | `0.1.0.dev0` (unchanged) |
-| **Status** | **Technically complete — PENDING KAGGLE VALIDATION** |
-| Commit / push | Not done (awaiting owner authorization) |
+| **Status** | **Complete: validated on a real Kaggle GPU T4 x2 session (2026-11-27)** |
+| Commits | `ec2846d` (implementation, pushed, CI green); post-validation changes uncommitted (§18) |
 
 ## 1. Executive summary
 
 Phase 01 implements hardware and environment detection with no mandatory
 dependencies. It includes:
 
-- a serializable `HardwareProfile` (schema 1.0);
+- a serializable `HardwareProfile`;
 - probes for the OS, Python, CPU, RAM (including container limits), disk,
   NVIDIA GPUs (one entry per device), the CUDA driver and toolkit, and
   PyTorch if it is already installed;
@@ -24,14 +24,22 @@ dependencies. It includes:
 - a provider abstraction with Kaggle and Local adapters;
 - a CLI (`python -m openvideolab.diagnostics`) and a Kaggle audit notebook.
 
-101 automated tests pass without a GPU on Python 3.11 and 3.14. Lint and
-format checks pass. The development machine has no NVIDIA GPU, so only the
-CPU-only path was exercised on real hardware.
+**Real Kaggle validation succeeded.** The owner ran the audit notebook in an
+interactive Kaggle session with two Tesla T4 GPUs and sent back the exported
+profile. It is archived unmodified as
+[`data/kaggle_t4x2_2026-11-27.json`](data/kaggle_t4x2_2026-11-27.json) and
+reviewed in §13:
 
-**No real Kaggle profile has been obtained yet.** The last acceptance
-criterion is therefore open. The phase is classified *pending Kaggle
-validation*, and no Kaggle environment fact in this report is claimed as
-observed.
+- Kaggle was detected with high confidence (all 7 expected signals present).
+- Both GPUs were reported separately (15.0 GiB each, never pooled).
+- All functional precision tests ran on real CUDA hardware. FP32 and FP16
+  are natively verified; BF16 works without native support (fallback); FP8 is
+  conversion-only; TF32 is not native.
+- There were zero probe failures.
+
+The review led to two small fixes, described in §18: an FP8 note wording fix,
+and flagging of storage locations that share a filesystem (schema 1.1). After
+these, 103 tests pass.
 
 ## 2. Initial repository state
 
@@ -230,10 +238,9 @@ documentation and is **not yet observed**.
 Fixtures and the fake PyTorch module are synthetic (see
 `tests/fixtures/README.md`).
 
-**Not covered by tests:** `precision.run_functional_tests` executes real
-tensor math on CUDA. It cannot run without PyTorch and an NVIDIA GPU, and
-installing PyTorch locally was out of scope. Only the `gpu`-marked test and
-the Kaggle notebook exercise it.
+**Not covered by automated tests:** `precision.run_functional_tests` runs real
+tensor math on CUDA, so CI cannot exercise it. It has since been executed
+successfully on two T4 GPUs on Kaggle (§13.2).
 
 ## 11. Actual test results
 
@@ -292,55 +299,99 @@ integrated AMD GPU is correctly *not* reported as a CUDA device. On Windows,
 
 ## 13. Kaggle validation status
 
-**PENDING.** Kaggle cannot be accessed from this development environment, and
-no Kaggle session has been run. **No Kaggle fact in this report is
-observed.**
+**VALIDATED** for the *GPU T4 x2* accelerator, in one interactive session on
+2026-11-27 (`detected_at` 00:36:43 UTC). Source: the owner-supplied sanitized
+profile, archived as
+[`data/kaggle_t4x2_2026-11-27.json`](data/kaggle_t4x2_2026-11-27.json).
+The review found no credentials, user names or home paths in it. The only
+"secret" string is the module name `kaggle_secrets`.
 
-| To establish | Expected source | Status |
-| --- | --- | --- |
-| Available GPU types | notebook run per accelerator plus manual notes | not observed |
-| VRAM per GPU | `gpus[].memory_total_bytes` | not observed |
-| Python version | `runtime.python.version` | not observed (believed 3.11 or later; unverified) |
-| Preinstalled PyTorch | `runtime.torch.version`, `cuda_build_version` | not observed |
-| CUDA availability | `runtime.torch.cuda_available` | not observed |
-| Precision compatibility | `precision[]` with functional tests | not observed |
-| System RAM and container limit | `memory` | not observed |
-| Storage | `storage` (`working`, `input`, `temp`) | not observed |
-| Detection signals | provider `signals` plus the `KAGGLE_*` name list | not observed |
-| Session and quota limits | manual observation from the Kaggle UI | not observed |
+### 13.1 Observed environment facts
 
-### Execution instructions (for the project owner)
+Everything below comes from probes in that session. Values may change
+whenever Kaggle updates its image.
 
-1. Commit and push the Phase 01 changes. The notebook installs from GitHub,
-   so the code must be on GitHub first. Note the commit SHA.
-2. In Kaggle: **Create → New Notebook → File → Import Notebook**, then upload
-   `notebooks/kaggle_hardware_audit.ipynb`.
-3. **Settings → Accelerator:** *GPU T4 x2*. **Settings → Internet:** *On*.
-   (Internet requires a phone-verified Kaggle account.)
-4. In the configuration cell, set `OVL_REF` to the pushed commit SHA. `"main"`
-   also works but is less reproducible.
-5. **Run All.** Expected duration is under a minute after the session starts.
-   The notebook installs only `openvideolab` with `--no-deps` and prints
-   whether the PyTorch version is unchanged.
-6. Download `openvideolab_hardware_profile.json` from the Output panel
-   (`/kaggle/working`), review it, and share it together with:
-   - the accelerator selected;
-   - the session time limit and remaining weekly GPU quota shown by Kaggle;
-   - whether this was an interactive session;
-   - the commit SHA used.
-7. Optional: repeat with other accelerators offered (e.g. *GPU P100*).
+| Area | Observed |
+| --- | --- |
+| Provider | `kaggle`, confidence **high**. All 4 env signals (`KAGGLE_KERNEL_RUN_TYPE`, `KAGGLE_URL_BASE`, `KAGGLE_DATA_PROXY_URL`, `KAGGLE_KERNEL_INTEGRATIONS`), both paths and the `kaggle_secrets` module present; run type `Interactive` |
+| OS | Ubuntu 24.04.4 LTS, kernel 6.18.55+, x86_64, in a container |
+| Python | **3.13.16**, system interpreter `/usr/bin/python3`, no virtualenv |
+| PyTorch | **2.11.0+cu130** (CUDA build 13.0), cuDNN 9.27.0 (`92700`), `cuda_available: true`, 2 devices |
+| Related packages | torchvision 0.26.0+cu130, torchaudio 2.11.0+cu130, triton 3.6.0, numpy 2.1.3, safetensors 0.8.0, accelerate 1.15.0, diffusers 0.42.0, transformers 5.20.2, psutil 5.9.5; **xformers not installed** |
+| NVIDIA driver / CUDA | Driver 580.178.04; driver max CUDA 13.0; `nvcc` 13.0 present; `CUDA_VISIBLE_DEVICES` unset |
+| GPUs | **2 × Tesla T4**, compute capability 7.5 (Turing), PCI `00:04.0` and `00:05.0`. Matched between nvidia-smi and PyTorch by UUID (PyTorch indices 0 and 1) |
+| VRAM per GPU | **15.0 GiB** total (15,360 MiB) each; 14.56 GiB free at probe time (448 MiB already in use per device before any OpenVideoLab allocation) |
+| TF32 defaults | matmul TF32 **disabled**, cuDNN TF32 enabled (PyTorch defaults) |
+| CPU | Intel Xeon @ 2.00 GHz: **4 logical / 4 usable / 2 physical** cores |
+| RAM | `/proc/meminfo` 31.35 GiB total, 29.78 GiB available; **cgroup limit 30.00 GiB** (the effective cap) |
+| `/kaggle/working` | 19.52 GiB total, 19.50 GiB free |
+| `/kaggle/input` | Identical totals to `/kaggle/working`: almost certainly the same filesystem (not provable with schema 1.0; see §18) |
+| `/tmp` | Reports 8,157 GiB total / 2,513 GiB free: a large host-level filesystem. The per-session usable share is **unknown**; do not rely on this figure |
+| Probe failures | **none** |
+| Warnings | multi-GPU (VRAM not pooled); container memory limit below reported RAM |
 
-If Internet cannot be enabled: upload the repository as a private Kaggle
-dataset, set `LOCAL_SRC_PATH = "/kaggle/input/<dataset>/src"`, and run again.
+### 13.2 Precision results (identical on both GPUs)
 
-After the profile is reviewed, the following will be updated: this report's
-§13, the Kaggle signal table, and the assumptions in `ARCHITECTURE.md` §4.3.
-Phase 01 can then be marked complete.
+| Precision | Native (CC 7.5) | Functional test | Max rel. error | Assessment |
+| --- | --- | --- | --- | --- |
+| FP32 | yes | passed | 1.34e-7 | `native_verified` |
+| FP16 | yes | passed | 6.97e-4 | `native_verified` |
+| BF16 | no | passed | 4.77e-3 | `fallback_verified` |
+| TF32 | no | not run (math mode) | — | `not_native` |
+| FP8 (`e4m3fn`) | no | cast round-trip passed | 3.50e-2 | `not_native` (conversion only) |
+
+This is the first execution of `run_functional_tests` on real CUDA hardware.
+It ran without errors on both devices, and all errors are within tolerance.
+No timing was measured.
+
+### 13.3 Observed vs. documented vs. assumed
+
+| Statement | Basis |
+| --- | --- |
+| The 4 Kaggle env variables, `/kaggle/input`, `/kaggle/working` and `kaggle_secrets` exist in an interactive GPU session | **Observed** (one session). Batch ("Save & Run All") sessions not yet observed |
+| `/kaggle/working` is the persisted output directory; `/kaggle/input` holds attached data read-only | **Kaggle documentation**, not tested by the audit |
+| T4 lacks native BF16/TF32/FP8 | **NVIDIA architecture documentation**, consistent with the observed functional results |
+| Session time limit and weekly GPU quota | **Not observed**: not detectable by code and not yet reported manually |
+| Other accelerators (e.g. P100) | **Not observed** |
+| Same results in future sessions | **Assumption**: Kaggle images change; re-run the audit when the image changes |
+
+### 13.4 Implications for later phases (inputs, not decisions)
+
+- **Python 3.13 and PyTorch 2.11 / CUDA 13.0** are what ComfyUI and its custom
+  nodes must work with if the preinstalled stack is reused (Phase 02).
+- **CUDA 13 and older GPUs.** NVIDIA's CUDA 13.0 release notes drop support for
+  architectures older than Turing. If that applies to Kaggle's build, the
+  preinstalled `cu130` PyTorch would not run on a P100 (Pascal). *To check*: run
+  the audit with the P100 accelerator before supporting it.
+- **xformers is absent.** Attention must not assume xformers; PyTorch SDPA is
+  the default candidate. Any xformers install would be a Phase 02 decision.
+- **FP16 is the only verified fast reduced precision on T4.** BF16 works only
+  as a fallback, and no performance claim is made. Models published in BF16
+  need FP16 numerical validation (Phase 05).
+- **15.0 GiB per GPU, not 30 GiB.** Using the second T4 requires a
+  model-specific, verified strategy.
+- **30 GiB effective RAM and 2 physical CPU cores** limit CPU offloading and
+  CPU-side processing; actual cost is to be measured.
+- **About 19.5 GiB in `/kaggle/working`** must hold any persisted outputs, and
+  is shared with `/kaggle/input` usage. Large model caches need a plan in
+  Phase 03 (e.g. ephemeral `/tmp`, whose real quota is unverified).
+
+### 13.5 Re-running the audit
+
+1. In Kaggle: *File → Import Notebook* → `notebooks/kaggle_hardware_audit.ipynb`.
+2. *Settings*: choose the accelerator, and set Internet to *On*. (Option B
+   without Internet: attach the repository as a dataset and set
+   `LOCAL_SRC_PATH`.)
+3. Set `OVL_REF` to the commit to audit, then *Run All*.
+4. Download `openvideolab_hardware_profile.json` from *Output* and share it,
+   together with the accelerator name, the displayed session/quota limits and
+   the commit SHA.
 
 ## 14. Known limitations
 
-- Functional precision tests are not validated on any GPU yet (§10).
-- Kaggle environment-variable signals are unverified.
+- Functional precision tests are validated on Turing (T4) only.
+- Kaggle signals are confirmed for interactive sessions only, from one observation.
+- Only the T4 x2 accelerator has been audited.
 - Physical core count on Windows needs PowerShell/CIM; macOS needs `sysctl`.
   Both are best effort and only lightly exercised (Windows only).
 - Only NVIDIA/CUDA GPUs are detected. AMD/ROCm (`torch.version.hip` is
@@ -377,24 +428,50 @@ Phase 01 can then be marked complete.
 
 | Risk | Recommendation |
 | --- | --- |
-| Kaggle env signals differ from assumptions | Confirm with the audit's `KAGGLE_*` name list and adjust `providers/kaggle.py` |
-| Functional precision code fails on real CUDA (untested path) | Run the notebook with `RUN_PRECISION_TESTS = True`; errors are captured per precision, not raised |
-| Kaggle Python older than 3.11 | The pip install would refuse with a clear error; re-evaluate `requires-python` if observed |
-| `/proc/meminfo` shows host RAM in containers | The cgroup limit is recorded; verify which value reflects reality on Kaggle |
-| Roadmap naming mismatch | The owner's roadmap image names later phases differently (e.g. 02 "Runtime Engineering", 06 "Advanced Video Studio: first/last frame, upscale, interpolation"). `ROADMAP.md` keeps its existing scopes; **owner decision needed** before Phase 02 |
+| Kaggle image changes (Python, PyTorch, CUDA, driver) | Re-run the audit; compare against the archived profile before relying on versions |
+| CUDA 13 build may exclude pre-Turing GPUs (P100) | Audit the P100 accelerator before supporting it (§13.4) |
+| Batch sessions may expose different signals | Audit a "Save & Run All" run once |
+| Session time limits and quota are unknown | Owner to record what Kaggle displays; needed for Phase 06 resumability |
+| `/tmp` capacity figure is not a real quota | Never size downloads from it; test actual write capacity in Phase 03 |
+| BF16-native models on FP16-only hardware | FP16 numerical validation in Phase 05 |
+| Roadmap naming mismatch | The owner's roadmap image names later phases differently (e.g. 02 "Runtime Engineering", 06 "Advanced Video Studio"). **Owner decision needed** before Phase 02 |
 
 ## 17. Acceptance checklist
 
 | Criterion | Status |
 | --- | --- |
 | Hardware detection works without mandatory heavy dependencies | ✅ zero dependencies; fresh-interpreter import test |
-| Multiple GPUs reported separately | ✅ (fixture-based) |
-| Missing hardware information handled correctly | ✅ (fixtures and real CPU-only machine) |
-| Kaggle and local providers can be detected | ✅ local observed; Kaggle fixture-based only |
-| Hardware profiles exported as JSON | ✅ |
-| Diagnostics do not expose secrets | ✅ tests and scans |
-| Automated tests pass | ✅ 101 passed (3.11, 3.14); CI not yet run on these changes |
-| Kaggle audit notebook ready | ✅ executed locally on the CPU-only path |
-| Real Kaggle hardware profile obtained and reviewed | ⏳ **pending**: requires the owner to run the notebook |
+| Multiple GPUs reported separately | ✅ observed on Kaggle (2 × T4, 15.0 GiB each, not pooled) |
+| Missing hardware information handled correctly | ✅ fixtures; real CPU-only machine |
+| Kaggle and local providers can be detected | ✅ Kaggle observed (high confidence); local observed |
+| Hardware profiles exported as JSON | ✅ real Kaggle export |
+| Diagnostics do not expose secrets | ✅ tests, scans and review of the real profile |
+| Automated tests pass | ✅ 103 passed locally; CI green on `ec2846d` |
+| Kaggle audit notebook ready | ✅ executed on Kaggle without errors |
+| Real Kaggle hardware profile obtained and reviewed | ✅ T4 x2, 2026-11-27 (§13) |
 
-**Phase classification: PENDING KAGGLE VALIDATION.**
+**Phase classification: COMPLETE** for the Kaggle T4 x2 environment. Pending
+owner sign-off, plus three optional follow-ups: manual session/quota
+observations, a P100 audit, and a batch-session audit.
+
+## 18. Post-validation changes (uncommitted)
+
+Changes made after reviewing the real profile:
+
+1. **Storage locations that share a filesystem are flagged.** The Kaggle
+   profile showed `/kaggle/working` and `/kaggle/input` with identical sizes,
+   which risks counting the same free space twice (the disk equivalent of
+   pooling VRAM). `StorageInfo` gains `same_filesystem_as` (the label of an
+   earlier entry with the same `st_dev`). This is an additive change, so
+   `SCHEMA_VERSION` becomes **1.1**. It is shown in the CLI summary and in the
+   notebook. A test was added.
+2. **FP8 note fixed.** A passing FP8 cast round-trip no longer adds the note
+   "works in software but without native hardware support", which overstated
+   a conversion test. A test was added.
+3. **Kaggle profile archived** under `docs/reports/data/`.
+4. Documentation updated with observed facts: this report,
+   `HARDWARE_DETECTION.md`, `ARCHITECTURE.md` §4.3, `DEVELOPMENT.md` (Python
+   policy), `ROADMAP.md`, `README.md` and `CHANGELOG.md`.
+
+Validation after these changes: `ruff check .`, `ruff format --check .` and
+`pytest` re-run with 103 passed, 1 skipped (GPU test, no CUDA locally).

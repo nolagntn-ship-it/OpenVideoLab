@@ -102,7 +102,7 @@ def assess_device(
             extra.append("TF32 is a math mode for FP32 operations; no functional test is run")
         if precision == "fp8" and test.status == "passed":
             extra.append("FP8 test is a cast round-trip only: not evidence of FP8 compute")
-        if native == "no" and test.status == "passed":
+        if native == "no" and test.status == "passed" and precision != "fp8":
             extra.append("works in software but without native hardware support")
         if test.detail:
             extra.append(test.detail)

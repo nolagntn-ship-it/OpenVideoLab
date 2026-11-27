@@ -108,3 +108,14 @@ def test_probe_python_reads_metadata_without_importing() -> None:
     assert info.version.count(".") == 2
     assert info.packages["openvideolab"] is not None
     assert "torch" in info.packages
+
+
+def test_probe_storage_flags_shared_filesystem(tmp_path: Path) -> None:
+    a = tmp_path / "a"
+    b = tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    results, _ = probe_storage({"first": str(a), "second": str(b)})
+    first, second = results
+    assert first.same_filesystem_as is None
+    assert second.same_filesystem_as == "first"

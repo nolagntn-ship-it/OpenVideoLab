@@ -74,3 +74,10 @@ def test_failed_or_errored_functional_test() -> None:
 
 def test_verified_native() -> None:
     assert derive_assessment("yes", FunctionalResult("passed", 1e-6), "fp32") == "native_verified"
+
+
+def test_fp8_cast_pass_is_not_described_as_working_compute() -> None:
+    passed = FunctionalResult("passed", 0.035)
+    caps = _by_precision(assess_device(0, "7.5", ("fp8",), {"fp8": passed}))
+    assert caps["fp8"].assessment == "not_native"
+    assert not any("works in software" in n for n in caps["fp8"].notes)

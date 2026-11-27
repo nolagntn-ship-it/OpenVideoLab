@@ -70,6 +70,8 @@ def format_summary(profile: HardwareProfile) -> str:
     ]
     for s in p.storage:
         state = f"free {_gib(s.free_bytes)} of {_gib(s.total_bytes)}" if s.exists else "missing"
+        if s.same_filesystem_as:
+            state += f" (same filesystem as {s.same_filesystem_as})"
         lines.append(f"Disk {s.label:<9}: {s.path} - {state}")
     lines.append(
         f"NVIDIA driver : {_val(rt.cuda.driver_version)} "

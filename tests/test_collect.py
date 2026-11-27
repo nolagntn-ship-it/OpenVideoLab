@@ -139,7 +139,7 @@ def test_precision_tests_not_run_without_request() -> None:
 def test_profile_json_serialization(tmp_path: Path) -> None:
     profile = collect(nvidia_runner("nvidia_smi_t4_dual.csv"), torch_report(devices=2), tmp_path)
     data = json.loads(profile.to_json())
-    assert data["schema_version"] == SCHEMA_VERSION
+    assert data["schema_version"] == SCHEMA_VERSION == "1.1"
     assert data["detected_at"].endswith("+00:00")
     expected_keys = {
         "schema_version",

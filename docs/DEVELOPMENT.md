@@ -64,10 +64,10 @@ Rationale:
   (per the CPython release schedule); 3.11 is the oldest version still
   receiving security fixes.
 - **Provider images.** Kaggle and Colab ship a preinstalled Python that is not
-  chosen by the user and is upgraded periodically. Recent Kaggle images have
-  used Python 3.11 and Colab 3.12 (unverified for the current images); a 3.11
-  floor is intended to cover both. The actual versions must be recorded during
-  Phase 01 verification, and the floor revisited if an image is older.
+  chosen by the user and is upgraded periodically. The Phase 01 audit
+  **observed Python 3.13.16** on Kaggle (2026-11-27), inside the supported
+  range. Colab's version has not been observed. Revisit the floor if a
+  provider image ever ships an older Python.
 - **Ecosystem compatibility.** ComfyUI and current PyTorch releases target
   modern CPython 3.x versions. The exact versions supported by the pinned
   ComfyUI/PyTorch must be verified in Phase 02. This range applies to the

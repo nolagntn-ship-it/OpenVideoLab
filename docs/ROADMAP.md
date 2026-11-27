@@ -7,7 +7,7 @@ phase begins. Scope may be adjusted based on measured results.
 | Phase | Name | Status |
 | --- | --- | --- |
 | 00 | Project foundation | Complete |
-| 01 | Hardware intelligence (hardware and environment detection) | Implemented — pending Kaggle validation |
+| 01 | Hardware intelligence (hardware and environment detection) | Complete (validated on Kaggle T4 x2) |
 | 02 | Dependency management and ComfyUI provisioning | Planned |
 | 03 | Model registry and model management | Planned |
 | 04 | Workflow execution — first Wan 2.2 5B run | Planned |
@@ -31,8 +31,9 @@ No video generation.
 - Verification on a real Kaggle GPU session of the Kaggle assumptions listed in
   `ARCHITECTURE.md` §4.3, recorded in the phase report.
 - Exit: a capability report runs on CPU-only machines, local GPU (if available)
-  and Kaggle T4, with tests using fixtures. **Status:** implemented and tested
-  without GPU; real Kaggle profile pending.
+  and Kaggle T4, with tests using fixtures. **Status:** complete. A real Kaggle
+  T4 x2 profile was obtained on 2026-11-27 and reviewed (see the Phase 01
+  report).
 
 ## Phase 02 — Dependency management and ComfyUI provisioning
 

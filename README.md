@@ -2,7 +2,7 @@
 
 **Generate AI videos. Own your workflow.**
 
-> **Status: Phase 01 — Hardware Intelligence (pending Kaggle validation).**
+> **Status: Phase 01 — Hardware Intelligence complete (validated on Kaggle T4 x2).**
 > OpenVideoLab does not generate videos yet. It currently provides hardware and
 > environment diagnostics only. Everything described under *Planned
 > capabilities* is planned, not implemented.
@@ -64,7 +64,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 
 ## Planned capabilities
 
-Implemented (Phase 01, validated by tests; real Kaggle validation pending):
+Implemented (Phase 01, validated by tests and on a real Kaggle T4 x2 session):
 
 - Hardware and environment detection: per-GPU model, VRAM and compute
   capability, CPU, RAM, disk, Python/PyTorch/CUDA versions, precision support
@@ -99,7 +99,7 @@ Not implemented yet:
 | Phase | Focus                                              | Status      |
 | ----- | -------------------------------------------------- | ----------- |
 | 00    | Project foundation                                 | Complete    |
-| 01    | Hardware intelligence (hardware/environment detection) | Pending Kaggle validation |
+| 01    | Hardware intelligence (hardware/environment detection) | Complete    |
 | 02    | Dependency management and ComfyUI provisioning     | Planned     |
 | 03    | Model registry and model management                | Planned     |
 | 04    | Workflow execution — first Wan 2.2 5B run on Kaggle | Planned     |
@@ -111,8 +111,8 @@ Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Current development status
 
-- Phase 00 (foundation) is complete. Phase 01 (hardware intelligence) is
-  implemented and awaits validation on a real Kaggle GPU session.
+- Phases 00 (foundation) and 01 (hardware intelligence) are complete. Phase 01
+  was validated on a real Kaggle GPU T4 x2 session.
 - The only user-facing feature is a diagnostics tool
   (`python -m openvideolab.diagnostics`) and the Kaggle audit notebook
   [notebooks/kaggle_hardware_audit.ipynb](notebooks/kaggle_hardware_audit.ipynb).

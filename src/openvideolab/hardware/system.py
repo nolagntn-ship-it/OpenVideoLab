@@ -236,8 +236,10 @@ def probe_memory(root: Path = Path("/")) -> tuple[MemoryInfo, list[ProbeFailure]
 
 
 def probe_storage(paths: Mapping[str, str]) -> tuple[list[StorageInfo], list[ProbeFailure]]:
+    """Free space per location, flagging locations that share a filesystem."""
     results: list[StorageInfo] = []
     failures: list[ProbeFailure] = []
+    first_label_by_device: dict[int, str] = {}
     for label, raw_path in paths.items():
         path = Path(raw_path)
         shown = sanitize_text(str(path))
@@ -250,7 +252,18 @@ def probe_storage(paths: Mapping[str, str]) -> tuple[list[StorageInfo], list[Pro
             failures.append(ProbeFailure("storage", "error", f"{label}: {type(exc).__name__}"))
             results.append(StorageInfo(label, shown, exists=True))
             continue
-        results.append(StorageInfo(label, shown, True, int(usage.total), int(usage.free)))
+        shared_with = None
+        try:
+            device = path.stat().st_dev
+        except OSError:
+            device = None
+        if device is not None:
+            shared_with = first_label_by_device.setdefault(device, label)
+            if shared_with == label:
+                shared_with = None
+        results.append(
+            StorageInfo(label, shown, True, int(usage.total), int(usage.free), shared_with)
+        )
     return results, failures
 
 

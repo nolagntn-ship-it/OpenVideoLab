@@ -1,7 +1,8 @@
 # OpenVideoLab — Architecture
 
 > **Status: mostly PROPOSED.** Implemented so far: Hardware Detection and the
-> Provider Abstraction (Kaggle and Local adapters), in Phase 01. Everything else
+> Provider Abstraction (Kaggle and Local adapters), in Phase 01 (validated on
+> Kaggle T4 x2). Everything else
 > is a design sketch to guide future phases; it will be refined when
 > implemented and may change. Each section states its implementation status.
 
@@ -87,7 +88,7 @@ record benchmark data. Owns session state and a structured, secret-free
 session log. Must handle provider session time limits by checkpointing progress
 (e.g. completed jobs, downloaded models) through the Storage Manager.
 
-### 4.2 Hardware Detection — *implemented (Phase 01); Kaggle validation pending*
+### 4.2 Hardware Detection — *implemented (Phase 01); validated on Kaggle T4 x2*
 
 Produces an immutable, JSON-serializable `HardwareProfile` from actual probes
 (`nvidia-smi`, `/proc`, `platform`, optional PyTorch). Nothing is assumed from
@@ -138,10 +139,17 @@ Still proposed, to be added only when a phase needs them:
     def session_limits(self) -> SessionLimits: ...     # "unknown" allowed
 ```
 
-Kaggle-specific assumptions still **to verify on a real session** (Phase 01
-audit): the environment-variable signals; `/kaggle/working` as the persisted
-output directory; `/kaggle/input` as read-only attached data; Kaggle Secrets
-for tokens; GPU options and session duration limits as documented by Kaggle.
+Kaggle facts **observed** in the Phase 01 audit (interactive *GPU T4 x2*
+session, 2026-11-27; details in `reports/PHASE_01_HARDWARE_INTELLIGENCE_REPORT.md` §13):
+all four environment signals, `/kaggle/input`, `/kaggle/working` and the
+`kaggle_secrets` module are present. Also observed: 2 × T4 at 15.0 GiB each,
+Python 3.13, preinstalled PyTorch 2.11 with CUDA 13.0, a 30 GiB container
+memory limit, and about 19.5 GiB in `/kaggle/working` (same filesystem as
+`/kaggle/input`).
+
+Still **documented or assumed, not observed**: that `/kaggle/working` is
+persisted and `/kaggle/input` is read-only; Kaggle Secrets for tokens; session
+duration limits and GPU quotas; other accelerators; batch sessions.
 
 The Kaggle adapter is the only place such knowledge may live. The core never
 imports Kaggle packages.

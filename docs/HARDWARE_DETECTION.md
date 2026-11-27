@@ -1,8 +1,10 @@
 # Hardware Detection
 
-> **Status: implemented in Phase 01.** Validated by automated tests with
-> synthetic fixtures and on a CPU-only Windows machine. **Real Kaggle GPU
-> validation is pending** (see `reports/PHASE_01_HARDWARE_INTELLIGENCE_REPORT.md`).
+> **Status: implemented and validated in Phase 01.** The automated tests use
+> synthetic fixtures. Real runs: a CPU-only Windows machine, and a Kaggle
+> *GPU T4 x2* session on 2026-11-27
+> ([archived profile](reports/data/kaggle_t4x2_2026-11-27.json); see
+> `reports/PHASE_01_HARDWARE_INTELLIGENCE_REPORT.md` §13).
 
 OpenVideoLab builds a `HardwareProfile` describing what the current machine
 really provides. Later phases (dependency provisioning, memory optimization)
@@ -60,7 +62,7 @@ On Kaggle, use [`notebooks/kaggle_hardware_audit.ipynb`](../notebooks/kaggle_har
 | Physical cores | `/proc/cpuinfo` (unique physical id, core id) | `sysctl` (macOS), CIM via PowerShell (Windows), `psutil` if installed | `None` + probe failure |
 | RAM total/available | `/proc/meminfo` | `GlobalMemoryStatusEx` (Windows), `psutil` | `None` + probe failure |
 | Container memory limit | cgroup v2 `memory.max`, v1 `memory.limit_in_bytes` | — | `None` (no limit / unknown) |
-| Disk | `shutil.disk_usage` on provider paths | — | `exists: false` or failure |
+| Disk | `shutil.disk_usage` on provider paths; `st_dev` to detect shared filesystems | — | `exists: false` or failure |
 | GPUs, VRAM, driver, compute capability | `nvidia-smi --query-gpu` | PyTorch device properties | empty list |
 | Driver's max CUDA version | `nvidia-smi` header | — | `None` |
 | CUDA toolkit | `nvcc --version` | — | `None` (normal on many images) |
@@ -95,17 +97,18 @@ Rules:
 | `LocalProvider` | fallback when no specific provider matches | implemented |
 | `ColabProvider`, `RunPodProvider` | — | planned (add to `SPECIFIC_PROVIDERS`) |
 
-Kaggle signals (presence only; values are not recorded):
+Kaggle signals (presence only; values are not recorded). Batch ("Save & Run
+All") sessions have not been audited yet:
 
 | Signal | Kind | Reliability |
 | --- | --- | --- |
-| `KAGGLE_KERNEL_RUN_TYPE` | env | commonly observed; not officially documented — **to verify** |
-| `KAGGLE_URL_BASE` | env | observed; **to verify** |
-| `KAGGLE_DATA_PROXY_URL` | env | observed; **to verify** |
-| `KAGGLE_KERNEL_INTEGRATIONS` | env | observed; **to verify** |
-| `/kaggle/input` | path | documented dataset mount point |
-| `/kaggle/working` | path | documented notebook output directory |
-| `kaggle_secrets` module | package | Kaggle's preinstalled secrets client; raises nothing, only `find_spec` is used |
+| `KAGGLE_KERNEL_RUN_TYPE` | env | observed in an interactive T4 x2 session (2026-11-27); value `Interactive`; not officially documented |
+| `KAGGLE_URL_BASE` | env | observed in an interactive T4 x2 session (2026-11-27) |
+| `KAGGLE_DATA_PROXY_URL` | env | observed in an interactive T4 x2 session (2026-11-27) |
+| `KAGGLE_KERNEL_INTEGRATIONS` | env | observed in an interactive T4 x2 session (2026-11-27) |
+| `/kaggle/input` | path | documented dataset mount point; observed in an interactive T4 x2 session (2026-11-27) |
+| `/kaggle/working` | path | documented notebook output directory; observed in an interactive T4 x2 session (2026-11-27) |
+| `kaggle_secrets` module | package | Kaggle's preinstalled secrets client, located with `find_spec` only (not imported); observed in an interactive T4 x2 session (2026-11-27) |
 
 Confidence: `high` with ≥ 2 environment signals plus a path, otherwise
 `medium`. A partial match (only env, or only paths) falls back to `local` with
@@ -163,12 +166,17 @@ Tiers use the **largest single device**; VRAM is never pooled.
 `multi_gpu` is a separate flag. Tiers say nothing about any model's
 compatibility; model guidance requires measured benchmarks (later phase).
 
-## Profile schema (version 1.0)
+## Profile schema (version 1.1)
 
 Top-level keys: `schema_version`, `detected_at` (UTC ISO 8601), `provider`,
 `system`, `runtime` (`python`, `cuda`, `torch`), `cpu`, `memory`, `storage`,
 `gpus`, `precision`, `classification`, `warnings`, `probe_failures`.
 Sizes are integers in bytes. See `src/openvideolab/hardware/profile.py`.
+
+Version 1.1 (additive) adds `storage[].same_filesystem_as`: the label of an
+earlier entry on the same filesystem. Such entries share one free-space pool
+and must not be added up (on Kaggle, `/kaggle/working` and `/kaggle/input`
+reported identical sizes).
 
 ## Privacy and sanitization
 

@@ -23,6 +23,16 @@ and this project intends to adhere to
 - Fixture-based tests for probes, providers, precision, classification,
   serialization and sanitization; GPU integration test marked `gpu`.
 
+- Real Kaggle *GPU T4 x2* hardware profile archived in
+  `docs/reports/data/kaggle_t4x2_2026-11-27.json`. Phase 01 is validated.
+- `StorageInfo.same_filesystem_as` flags storage locations that share a
+  filesystem, so their free space is never added up. Profile schema is now 1.1.
+
+### Fixed
+
+- A passing FP8 cast round-trip no longer carries the note "works in software",
+  which overstated a conversion-only test.
+
 ### Changed
 
 - CI uses `actions/checkout@v7` and `actions/setup-python@v7` (Node 24

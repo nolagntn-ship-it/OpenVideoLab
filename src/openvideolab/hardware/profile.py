@@ -14,7 +14,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 #: Version of the serialized profile layout. Bump on incompatible changes.
-SCHEMA_VERSION = "1.0"
+#: 1.1: added ``StorageInfo.same_filesystem_as`` (additive).
+SCHEMA_VERSION = "1.1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,9 @@ class StorageInfo:
     exists: bool
     total_bytes: int | None = None
     free_bytes: int | None = None
+    #: Label of an earlier entry on the same filesystem (same device ID), if
+    #: any. Such entries share one free-space pool: never add them up.
+    same_filesystem_as: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
