@@ -2,11 +2,10 @@
 
 **Generate AI videos. Own your workflow.**
 
-> **Status: Phase 00 — Project Foundation.**
-> OpenVideoLab does not generate videos yet. This repository currently contains
-> the project structure, documentation, architecture design and development
-> conventions. Everything described under *Planned capabilities* is planned,
-> not implemented.
+> **Status: Phase 01 — Hardware Intelligence (pending Kaggle validation).**
+> OpenVideoLab does not generate videos yet. It currently provides hardware and
+> environment diagnostics only. Everything described under *Planned
+> capabilities* is planned, not implemented.
 
 ---
 
@@ -65,11 +64,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 
 ## Planned capabilities
 
-None of the following is implemented yet.
+Implemented (Phase 01, validated by tests; real Kaggle validation pending):
 
-- Runtime and hardware detection (GPU model, VRAM, compute capability, RAM,
-  disk, supported precisions).
-- Provider abstraction, starting with Kaggle.
+- Hardware and environment detection: per-GPU model, VRAM and compute
+  capability, CPU, RAM, disk, Python/PyTorch/CUDA versions, precision support
+  assessment, sanitized JSON export. See
+  [docs/HARDWARE_DETECTION.md](docs/HARDWARE_DETECTION.md).
+- Provider detection for Kaggle and local machines.
+
+Not implemented yet:
+
+- Colab and RunPod provider adapters.
 - Pinned, reproducible installation of ComfyUI and required custom nodes.
 - A model registry with checksums and license metadata.
 - Model download, caching and placement management.
@@ -93,8 +98,8 @@ None of the following is implemented yet.
 
 | Phase | Focus                                              | Status      |
 | ----- | -------------------------------------------------- | ----------- |
-| 00    | Project foundation                                 | In progress |
-| 01    | Runtime and hardware detection                     | Planned     |
+| 00    | Project foundation                                 | Complete    |
+| 01    | Hardware intelligence (hardware/environment detection) | Pending Kaggle validation |
 | 02    | Dependency management and ComfyUI provisioning     | Planned     |
 | 03    | Model registry and model management                | Planned     |
 | 04    | Workflow execution — first Wan 2.2 5B run on Kaggle | Planned     |
@@ -106,10 +111,12 @@ Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Current development status
 
-- Repository structure, documentation and development tooling are being
-  established (Phase 00).
-- There is **no end-user installation procedure yet**. Do not expect
-  `pip install openvideolab` to provide any functionality.
+- Phase 00 (foundation) is complete. Phase 01 (hardware intelligence) is
+  implemented and awaits validation on a real Kaggle GPU session.
+- The only user-facing feature is a diagnostics tool
+  (`python -m openvideolab.diagnostics`) and the Kaggle audit notebook
+  [notebooks/kaggle_hardware_audit.ipynb](notebooks/kaggle_hardware_audit.ipynb).
+- The package is not published on PyPI. There is no video generation.
 - Contributors can set up a development environment as described in
   [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

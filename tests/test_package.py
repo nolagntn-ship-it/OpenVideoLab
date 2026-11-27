@@ -1,5 +1,6 @@
 """Foundation tests: the package is importable and has no heavy dependencies."""
 
+import subprocess
 import sys
 
 import openvideolab
@@ -15,7 +16,18 @@ def test_public_api_is_minimal() -> None:
 
 
 def test_import_does_not_pull_heavy_dependencies() -> None:
-    """Importing the core package must never import GPU/ML frameworks."""
-    heavy_modules = {"torch", "comfy", "diffusers", "transformers", "kaggle"}
-    imported = heavy_modules.intersection(sys.modules)
-    assert not imported, f"core import pulled heavy modules: {sorted(imported)}"
+    """Importing the package and its diagnostics must never import heavy/provider modules.
+
+    Runs in a fresh interpreter so other tests cannot affect ``sys.modules``.
+    """
+    code = (
+        "import sys, openvideolab, openvideolab.hardware, openvideolab.providers, "
+        "openvideolab.diagnostics; "
+        "heavy = {'torch', 'comfy', 'diffusers', 'transformers', 'kaggle', 'kaggle_secrets', "
+        "'psutil', 'numpy'}; "
+        "print(sorted(heavy.intersection(sys.modules)))"
+    )
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "[]"

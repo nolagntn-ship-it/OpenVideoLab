@@ -1,0 +1,3 @@
+garbage output without commas
+x, Tesla T4, GPU-1, 00000000:00:04.0, 15360, 15095, 550.54.15, 7.5
+1, Tesla T4, GPU-2, 00000000:00:05.0, lots, 15095, 550.54.15, 7.5

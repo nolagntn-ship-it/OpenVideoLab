@@ -1,14 +1,15 @@
 # Development Guide
 
-This guide covers setting up a **development** environment. There is no
-end-user functionality yet.
+This guide covers setting up a **development** environment. The only
+user-facing functionality so far is hardware diagnostics.
 
 ## Requirements
 
 - Git
 - Python 3.11 or newer (see the version policy below)
-- No GPU is required for current development. PyTorch, CUDA, ComfyUI and model
-  weights must **not** be installed for Phase 00 work.
+- No GPU is required for current development. Do **not** install PyTorch,
+  CUDA, ComfyUI or model weights for development; diagnostics only *probe*
+  PyTorch and NVIDIA tools if they are already present.
 
 ## Setup
 
@@ -31,13 +32,23 @@ python -m pip install -e ".[dev]"
 ruff check .            # lint
 ruff format .           # format (use --check in CI)
 pytest                  # run tests
-pytest -m "not gpu"     # skip GPU-only tests
+pytest -m "not gpu"     # skip GPU-only tests (what CI runs)
+pytest -m gpu           # real-GPU checks; skipped without PyTorch + CUDA
+
+python -m openvideolab.diagnostics             # hardware/environment summary
+python -m openvideolab.diagnostics --output profile.json
 ```
+
+Tests use synthetic fixtures (`tests/fixtures/`), a fake command runner and a
+fake PyTorch module, so the full non-GPU suite runs without any GPU, PyTorch or
+NVIDIA tools.
 
 ## Project layout
 
 - `src/openvideolab/` — the Python package (src layout prevents accidentally
-  importing the working tree instead of the installed package).
+  importing the working tree instead of the installed package):
+  `hardware/` (platform-independent probes), `providers/` (provider adapters),
+  `diagnostics.py` (entry point).
 - `tests/` — pytest suite.
 - `configs/`, `workflows/`, `notebooks/`, `benchmarks/`, `examples/` —
   reserved for later phases; each contains a README describing its purpose.

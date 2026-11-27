@@ -10,6 +10,29 @@ and this project intends to adhere to
 
 ### Added
 
+- Phase 01 hardware intelligence: `openvideolab.hardware` (serializable
+  `HardwareProfile` schema 1.0; probes for OS, Python, CPU, RAM, cgroup memory
+  limit, disk, NVIDIA GPUs via `nvidia-smi`, CUDA driver/toolkit, optional
+  PyTorch; precision assessment with optional functional tests; conservative
+  resource tiers; export sanitization).
+- `openvideolab.providers`: `Provider` interface, `KaggleProvider` (multi-signal
+  detection) and `LocalProvider` fallback.
+- `python -m openvideolab.diagnostics` command-line diagnostics.
+- `notebooks/kaggle_hardware_audit.ipynb` Kaggle audit notebook.
+- `docs/HARDWARE_DETECTION.md` and the Phase 01 report.
+- Fixture-based tests for probes, providers, precision, classification,
+  serialization and sanitization; GPU integration test marked `gpu`.
+
+### Changed
+
+- CI uses `actions/checkout@v7` and `actions/setup-python@v7` (Node 24
+  runtime; the v4/v5 actions triggered Node 20 deprecation notices).
+- Architecture: the provider interface uses `detect()` (signals and confidence)
+  instead of the `is_active()` sketch; `get_secret` and `session_limits` remain
+  proposed.
+
+### Phase 00
+
 - Phase 00 project foundation: repository structure, Apache 2.0 license,
   README, contribution, conduct and security policies.
 - Project brief, proposed architecture, roadmap and development guide in `docs/`.

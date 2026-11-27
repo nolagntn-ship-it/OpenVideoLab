@@ -1,9 +1,9 @@
 # OpenVideoLab — Architecture
 
-> **Status: PROPOSED.** Nothing in this document is implemented except the empty
-> `openvideolab` package created in Phase 00. Interfaces below are design
-> sketches to guide future phases; they will be refined when implemented and
-> may change. Each section states its implementation status explicitly.
+> **Status: mostly PROPOSED.** Implemented so far: Hardware Detection and the
+> Provider Abstraction (Kaggle and Local adapters), in Phase 01. Everything else
+> is a design sketch to guide future phases; it will be refined when
+> implemented and may change. Each section states its implementation status.
 
 ## 1. Goals and non-goals
 
@@ -72,12 +72,14 @@ src/openvideolab/
 └── benchmarks/     # Benchmark Engine
 ```
 
-Only `__init__.py` exists today. Subpackages are created in the phase that
-implements them, not before (no placeholder modules with fake code).
+Implemented today: `hardware/`, `providers/` (`base.py`, `kaggle.py`,
+`local.py` as modules rather than subpackages, since each adapter is small) and
+the `diagnostics.py` entry point. Other subpackages are created in the phase
+that implements them, not before (no placeholder modules with fake code).
 
 ## 4. Components
 
-### 4.1 Runtime Manager — *proposed (Phase 01+)*
+### 4.1 Runtime Manager — *proposed (Phase 02+)*
 
 Coordinates a session: detect provider → probe hardware → select profile →
 provision dependencies → resolve models → run workflow → persist outputs →
@@ -85,20 +87,14 @@ record benchmark data. Owns session state and a structured, secret-free
 session log. Must handle provider session time limits by checkpointing progress
 (e.g. completed jobs, downloaded models) through the Storage Manager.
 
-### 4.2 Hardware Detection — *proposed (Phase 01)*
+### 4.2 Hardware Detection — *implemented (Phase 01); Kaggle validation pending*
 
-Produces an immutable `HardwareProfile` from actual probes. Nothing is assumed
-from the provider's name.
-
-| Field | Source (candidate, to be verified) |
-| --- | --- |
-| GPU count, names, driver version | `nvidia-smi --query-gpu=...` (no PyTorch needed) |
-| Per-GPU total/free VRAM | `nvidia-smi`; later `torch.cuda.mem_get_info` |
-| Compute capability | `nvidia-smi --query-gpu=compute_cap` or `torch.cuda.get_device_capability` |
-| CUDA runtime / PyTorch version | Installed PyTorch, if present |
-| Supported precisions (FP32/FP16/BF16/FP8) | Derived from compute capability **and** confirmed by a functional probe |
-| CPU cores, system RAM | `os.cpu_count`, `/proc/meminfo` / `psutil` (optional) |
-| Disk free per relevant path | `shutil.disk_usage` |
+Produces an immutable, JSON-serializable `HardwareProfile` from actual probes
+(`nvidia-smi`, `/proc`, `platform`, optional PyTorch). Nothing is assumed from
+the provider's name. Precision support is assessed on three separate axes
+(hardware-native from compute capability, software availability, optional
+functional test). Methodology, sources, thresholds and schema:
+[HARDWARE_DETECTION.md](HARDWARE_DETECTION.md).
 
 Rules:
 
@@ -111,34 +107,41 @@ Rules:
   reflect this from probes, not from a hard-coded "T4" entry.
 - Detection degrades gracefully: missing tools yield "unknown", not crashes.
 
-### 4.3 Provider Abstraction — *proposed (Phase 01 interface, Kaggle first)*
+### 4.3 Provider Abstraction — *partially implemented (Phase 01)*
 
 Encapsulates everything platform-specific: detection, filesystem layout,
 persistent vs. ephemeral paths, secret retrieval, session limits.
 
+Implemented in Phase 01 (`openvideolab.providers`):
+
 ```python
-# PROPOSED INTERFACE — NOT IMPLEMENTED
-class Provider(Protocol):
+class Provider(ABC):
     name: str
 
-    # Detect whether this provider is the current environment.
-    def is_active(self) -> bool: ...
+    # Return detection details (matched signal names, confidence) or None.
+    def detect(self, context: DetectionContext) -> ProviderInfo | None: ...
 
-    # Work dir, persistent output dir, cache dir, read-only inputs.
-    def paths(self) -> ProviderPaths: ...
-
-    # Read a secret via the provider's official secret mechanism.
-    def get_secret(self, key: str) -> str | None: ...
-
-    # Known/declared session limits; "unknown" is allowed.
-    def session_limits(self) -> SessionLimits: ...
+    # Label -> path of locations whose capacity matters on this provider.
+    def storage_paths(self) -> dict[str, str]: ...
 ```
 
-Kaggle-specific assumptions to **verify in Phase 01** (not relied upon until
-verified): detection via Kaggle environment variables; `/kaggle/working` as the
-persisted output directory; `/kaggle/input` as read-only attached data;
-Kaggle Secrets for tokens; GPU options and session duration limits as
-documented by Kaggle at that time.
+`detect()` replaces the earlier `is_active()` sketch so that detection reports
+*which* signals matched and with what confidence. Adapters: `KaggleProvider`
+(requires an environment signal and a filesystem signal) and `LocalProvider`
+(fallback). Colab and RunPod adapters are planned.
+
+Still proposed, to be added only when a phase needs them:
+
+```python
+# PROPOSED — NOT IMPLEMENTED
+    def get_secret(self, key: str) -> str | None: ...  # provider secret mechanism
+    def session_limits(self) -> SessionLimits: ...     # "unknown" allowed
+```
+
+Kaggle-specific assumptions still **to verify on a real session** (Phase 01
+audit): the environment-variable signals; `/kaggle/working` as the persisted
+output directory; `/kaggle/input` as read-only attached data; Kaggle Secrets
+for tokens; GPU options and session duration limits as documented by Kaggle.
 
 The Kaggle adapter is the only place such knowledge may live. The core never
 imports Kaggle packages.
